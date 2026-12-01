@@ -3,7 +3,7 @@ import Head from 'next/head'
 import { useRouter } from 'next/router'
 import { supabase } from '../../lib/supabase'
 import VICHeader from '../../components/VICHeader'
-import { REQUIRED_ROSTER_FIELDS } from '../../lib/roster-import'
+import { REQUIRED_ROSTER_FIELDS, OPTIONAL_ROSTER_FIELDS } from '../../lib/roster-import'
 
 function parseCsv(text) {
   const records = []
@@ -54,7 +54,7 @@ function downloadFailures(results) {
 }
 
 function downloadTemplate() {
-  const csv = `${REQUIRED_ROSTER_FIELDS.join(',')}\r\n`
+  const csv = `${[...REQUIRED_ROSTER_FIELDS, ...OPTIONAL_ROSTER_FIELDS].join(',')}\r\n`
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
   const link = document.createElement('a')
   link.href = url
@@ -111,15 +111,15 @@ export default function ImportRosterPage() {
   return <main className="page"><Head><title>Student Roster Import | AskVic</title></Head><div className="shell"><VICHeader currentPath="/admin/import-roster" />
     <p><a href="/admin/accounts">← Edit individual teachers and students</a></p><header><p className="eyebrow">Import Student Roster</p><h1>Student Roster Import</h1><p>Validate student accounts and class enrollments before making any changes.</p></header>
     <section className="card">
-      {!results && <><h2>1. Select the student roster CSV</h2><p className="help">Required columns: {REQUIRED_ROSTER_FIELDS.join(', ')}. The file stays in this browser until you confirm.</p>
+      {!results && <><h2>1. Select the student roster CSV</h2><p className="help">Required columns: {REQUIRED_ROSTER_FIELDS.join(', ')}.<br/>Optional, and worth filling in once: {OPTIONAL_ROSTER_FIELDS.join(', ')} — the same upload then covers attendance, the weekly gradebook and family announcements. The file stays in this browser until you confirm.</p>
         <button type="button" onClick={downloadTemplate}>Download AskVic CSV Template</button>
         <label className="picker">Choose student roster CSV<input type="file" accept=".csv,text/csv" onChange={chooseFile} disabled={busy} /></label></>}
       {busy && <p role="status">Working securely…</p>}{error && <p className="error" role="alert">{error}</p>}
     </section>
     {preview && <section className="card"><h2>2. Review and confirm</h2>
       <div className="counts"><strong>{preview.summary.total} rows</strong><span>{preview.summary.valid} ready</span><span>{preview.summary.skipped} skipped</span></div>
-      <div className="tableWrap"><table><thead><tr><th>CSV row</th><th>Student</th><th>VIC login</th><th>Grade/classes</th><th>Validation</th></tr></thead><tbody>
-        {preview.rows.map((row) => <tr key={row.rowNumber}><td>{row.rowNumber}</td><td>{row.name || '—'}</td><td>{row.email || '—'}</td><td>{row.grade || '—'}<small>{row.classCodes.join(', ')}</small></td><td className={row.valid ? 'ok' : 'bad'}>{row.valid ? 'Ready' : row.errors.join(' ')}</td></tr>)}
+      <div className="tableWrap"><table><thead><tr><th>CSV row</th><th>Student</th><th>VIC login</th><th>Grade/classes</th><th>Student ID</th><th>Family phone</th><th>Validation</th></tr></thead><tbody>
+        {preview.rows.map((row) => <tr key={row.rowNumber}><td>{row.rowNumber}</td><td>{row.name || '—'}</td><td>{row.email || '—'}</td><td>{row.grade || '—'}<small>{row.classCodes.join(', ')}</small></td><td>{row.studentId || '—'}</td><td>{row.familyPhone || '—'}<small>{row.familyContactName}{row.familyRelationship ? ` · ${row.familyRelationship}` : ''}</small></td><td className={row.valid ? 'ok' : 'bad'}>{row.valid ? 'Ready' : row.errors.join(' ')}</td></tr>)}
       </tbody></table></div><p className="privacy">Passwords are intentionally masked and will not appear in the results.</p>
       <button className="primary" onClick={confirmImport} disabled={busy || !preview.summary.valid}>Confirm and import {preview.summary.valid} students</button>
     </section>}

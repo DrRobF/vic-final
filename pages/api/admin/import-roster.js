@@ -34,7 +34,7 @@ async function importRow(admin, row, classesByCode) {
   if (classIds.length !== row.classCodes.length) throw new Error(`Required classes are missing: ${row.classCodes.filter((code) => !classesByCode.has(code)).join(', ')}`)
 
   const { data: profileRows, error: profileLookupError } = await admin.from('users')
-    .select('id, name, email, role, auth_user_id, grade_level').eq('email', row.email).limit(1)
+    .select('id, name, email, role, auth_user_id, grade_level, district_student_id').eq('email', row.email).limit(1)
   if (profileLookupError) throw profileLookupError
   let profile = profileRows?.[0] || null
   let authUser = profile?.auth_user_id ? { id: profile.auth_user_id } : await findAuthUserByEmail(admin, row.email)
@@ -63,7 +63,11 @@ async function importRow(admin, row, classesByCode) {
       const { data, error } = await admin.from('users').insert({
         name: row.name, email: row.email, role: 'student', auth_user_id: authUser.id,
         grade_level: row.grade === 'K' ? 0 : Number(row.grade),
-      }).select('id, name, email, role, auth_user_id, grade_level').single()
+        // The school's own student number, so this roster can be reconciled against the
+        // school's attendance records instead of drifting. Required in the CSV header since
+        // the importer was written and discarded until now.
+        district_student_id: row.studentId || null,
+      }).select('id, name, email, role, auth_user_id, grade_level, district_student_id').single()
       if (error) throw error
       profile = data
       changed = true
@@ -76,9 +80,12 @@ async function importRow(admin, row, classesByCode) {
       // up or down a level deliberately must not be reset by next term's roster upload.
       const fromCsv = row.grade === 'K' ? 0 : Number(row.grade)
       if (profile.grade_level == null && Number.isInteger(fromCsv)) patch.grade_level = fromCsv
+      // Same rule the grade follows: fill a blank, never overwrite what the school already has.
+      // A re-import is usually adding this year's new children, not correcting last year's ids.
+      if (!profile.district_student_id && row.studentId) patch.district_student_id = row.studentId
       if (Object.keys(patch).length) {
         const { data, error } = await admin.from('users').update(patch).eq('id', profile.id)
-          .select('id, name, email, role, auth_user_id, grade_level').single()
+          .select('id, name, email, role, auth_user_id, grade_level, district_student_id').single()
         if (error) throw error
         profile = data
         changed = true
