@@ -16,23 +16,23 @@
 -- the codebase already applies to cover_grants, student_levels and vic_goal_results.
 
 -- ---------------------------------------------------------------------------
--- 1. The district's own student number.
+-- 1. The school's own student number -- ALREADY EXISTS. Nothing to add.
 -- ---------------------------------------------------------------------------
--- 'Student ID' has been a REQUIRED column in the roster CSV since the importer was written,
--- and validateRosterRows() has never read it: every school has been typing it in and watching
--- it be discarded. It is how a roster gets checked against the school's attendance records
--- instead of drifting, which is the whole reason attendance belongs here.
+-- An earlier draft of this migration added users.district_student_id. It should not have:
+-- public.users already carries state_student_id, added by migration 20261028182741 and
+-- filled in for every one of the 74 enrolled students. Adding a second column for the same
+-- fact would have split the roster's identity across two names, and the half the app wrote
+-- to would have been the empty one.
 --
--- Administrative, not sensitive, and it sits beside grade_level for the same reason: it is what
--- the roster and the state say about the child.
-alter table public.users add column if not exists district_student_id text
-  check (district_student_id is null or char_length(btrim(district_student_id)) between 1 and 40);
-
--- A school's own numbering is unique inside that school, so this is deliberately NOT a global
--- unique constraint -- two schools may both have a student 1041. Uniqueness per school is
--- enforced at import time, where the school is known.
-create index if not exists users_district_student_id_idx
-  on public.users (district_student_id) where district_student_id is not null;
+-- Nothing in the application reads or writes state_student_id yet -- it was imported by hand
+-- and left there. The roster importer now writes it, which is what the 'Student ID' column in
+-- the CSV was always for.
+--
+-- The index is the one thing genuinely missing. Reconciling a roster against the school's
+-- attendance records looks students up by this number, and a school's own numbering is unique
+-- inside that school, so this is deliberately not a global unique constraint.
+create index if not exists users_state_student_id_idx
+  on public.users (state_student_id) where state_student_id is not null;
 
 -- ---------------------------------------------------------------------------
 -- 2. Who to call about this child.
