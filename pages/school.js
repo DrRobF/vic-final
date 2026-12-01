@@ -108,6 +108,20 @@ export default function SchoolDashboard() {
 
  // Doors: everything that is not today's decision, each wearing its own state so going
  // through one is a choice rather than a search.
+ //
+ // Doors are GROUPED, and the groups are the reason this page can absorb the rest of AskVic
+ // without turning into a wall. Seven ungrouped doors still scan; ten do not, because the eye
+ // has to read every label to find one. Three groups of three or four stay findable by
+ // position, so a principal learns where a thing lives and stops reading.
+ //
+ // THE RULE FOR ANYTHING NEW. A new feature is one of two things and never a third:
+ //   1. It needs a decision from the principal today -> a row in "Needs you", with a button
+ //      that clears it. Rows leave when handled, so they cost nothing on a quiet day.
+ //   2. It does not -> a door inside an EXISTING group, with its own state in the note.
+ // What a new feature never gets is its own top-level section. Student attendance and the
+ // weekly gradebook go in as doors (Your day, Teaching and learning) plus Needs-you rows for
+ // "attendance not taken" and "grades not uploaded". Family announcements go in Running the
+ // school. None of those add a section, and none of them move anything that is already here.
  const toReview = (plans?.weeks || []).filter(w => w.status === 'submitted').length
  const sentIds = new Set((plans?.weeks || []).map(w => w.staffId).filter(Boolean)), teachers = plans?.teachers || []
  const ws = weekStartIso()
@@ -128,14 +142,15 @@ export default function SchoolDashboard() {
   : cands.length ? `${plural(cands.length, 'candidate')} · all reviewed`
   : 'Nobody invited yet · create a position'
 
+ const DOOR_GROUPS = ['Your day', 'Teaching and learning', 'Running the school']
  const doors = [
-  { href: '/school/cover', title: 'Sub coverage', note: uncovered ? `${plural(uncovered, 'teacher')} out today · ${slipsToday ? `${plural(slipsToday, 'slip')} made` : 'no slips yet'}` : slipsToday ? `${plural(slipsToday, 'slip')} out today` : 'Nobody out · make a slip any time', lead: uncovered > slipsToday },
-  { href: `/weeklyplans?school=${schoolId}&week=${weekOf}`, title: 'Lesson plans', note: plans ? `${toReview ? `${plural(toReview, 'plan')} to review · ` : ''}${teachers.filter(t => sentIds.has(t.id)).length} of ${teachers.length} sent this week` : '…' },
-  { href: '/school/progress', title: 'Student progress', note: 'What VIC is seeing — standards that aren’t landing, and the children behind them' },
-  { href: '/hiring', title: 'Hiring', note: hiringNote, lead: toWatch > 0 },
-  { href: '/walkthroughs', title: 'Walkthroughs', note: walks ? (walkCount ? `${plural(walksThisWeek, 'visit')} this week · ${walkCount} this year` : 'Not started yet · start your first') : '…' },
-  { href: '/school/payroll', title: 'Payroll', note: outs ? `${outs === 1 ? '1 person' : `${outs} people`} missing a clock-out` : 'Hours and pay periods' },
-  { href: '/school/attendance', title: 'Attendance detail', note: att?.unmatched?.length ? `${plural(att.unmatched.length, 'name')} don’t match anyone` : 'Fix a day, check-in sheet, planned absences' },
+  { group: 'Your day', href: '/school/cover', title: 'Sub coverage', note: uncovered ? `${plural(uncovered, 'teacher')} out today · ${slipsToday ? `${plural(slipsToday, 'slip')} made` : 'no slips yet'}` : slipsToday ? `${plural(slipsToday, 'slip')} out today` : 'Nobody out · make a slip any time', lead: uncovered > slipsToday },
+  { group: 'Teaching and learning', href: `/weeklyplans?school=${schoolId}&week=${weekOf}`, title: 'Lesson plans', note: plans ? `${toReview ? `${plural(toReview, 'plan')} to review · ` : ''}${teachers.filter(t => sentIds.has(t.id)).length} of ${teachers.length} sent this week` : '…' },
+  { group: 'Teaching and learning', href: '/school/progress', title: 'Student progress', note: 'What VIC is seeing — standards that aren’t landing, and the children behind them' },
+  { group: 'Running the school', href: '/hiring', title: 'Hiring', note: hiringNote, lead: toWatch > 0 },
+  { group: 'Teaching and learning', href: '/walkthroughs', title: 'Walkthroughs', note: walks ? (walkCount ? `${plural(walksThisWeek, 'visit')} this week · ${walkCount} this year` : 'Not started yet · start your first') : '…' },
+  { group: 'Your day', href: '/school/payroll', title: 'Payroll', note: outs ? `${outs === 1 ? '1 person' : `${outs} people`} missing a clock-out` : 'Hours and pay periods' },
+  { group: 'Your day', href: '/school/attendance', title: 'Attendance detail', note: att?.unmatched?.length ? `${plural(att.unmatched.length, 'name')} don’t match anyone` : 'Fix a day, check-in sheet, planned absences' },
  ]
 
  function move(i, step) {
@@ -240,16 +255,27 @@ export default function SchoolDashboard() {
      </section>
 
      <section aria-label="Everywhere else">
-      <div className="shead"><h2>Everywhere else</h2></div>
-      <div className="doors">
-       {doors.map(d => <a key={d.href} href={d.href} className={d.lead ? 'door lead' : 'door'}>
-        <strong>{d.title} →</strong>
-        <span>{d.note}</span>
-       </a>)}
-       <button type="button" className="door teach" onClick={teach}>
-        <strong>My teaching →</strong>
-        <span>Your own classes, week and lessons</span>
-       </button>
+      {DOOR_GROUPS.map(group => {
+       const inGroup = doors.filter(d => d.group === group)
+       if (!inGroup.length) return null
+       return <div key={group} className="group">
+        <h2 className="gh">{group}</h2>
+        <div className="doors">
+         {inGroup.map(d => <a key={d.href} href={d.href} className={d.lead ? 'door lead' : 'door'}>
+          <strong>{d.title} →</strong>
+          <span>{d.note}</span>
+         </a>)}
+        </div>
+       </div>
+      })}
+      <div className="group">
+       <h2 className="gh">Your own classroom</h2>
+       <div className="doors">
+        <button type="button" className="door teach" onClick={teach}>
+         <strong>My teaching →</strong>
+         <span>Your own classes, week and lessons</span>
+        </button>
+       </div>
       </div>
      </section>
     </>}
@@ -307,6 +333,11 @@ export default function SchoolDashboard() {
    .waiting{background:#EEF1F6;color:#4E5B78}.waiting .ic{background:#fff}
    .off{background:#F6F7FA;color:#8A97B5}
    .under{margin:11px 2px 0}
+   .group{margin-top:20px}
+   .group:first-child{margin-top:0}
+   /* Group headings sit quieter than section headings: they label a shelf, they are not
+      news. Same size as the doors' own titles so the eye reads position, not weight. */
+   .gh{font-size:15px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--vic-text-secondary);margin:0 0 9px}
    .doors{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
    .door{display:flex;flex-direction:column;gap:4px;padding:17px 19px;min-height:86px;border-radius:14px;border:1px solid var(--vic-border-soft);background:var(--vic-surface);text-decoration:none;color:var(--vic-text-primary);text-align:left;font:inherit;cursor:pointer}
    .door:hover{border-color:var(--vic-primary)}
