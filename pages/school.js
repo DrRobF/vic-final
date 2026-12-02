@@ -151,6 +151,7 @@ export default function SchoolDashboard() {
   { group: 'Teaching and learning', href: '/walkthroughs', title: 'Walkthroughs', note: walks ? (walkCount ? `${plural(walksThisWeek, 'visit')} this week · ${walkCount} this year` : 'Not started yet · start your first') : '…' },
   { group: 'Your day', href: '/school/payroll', title: 'Payroll', note: outs ? `${outs === 1 ? '1 person' : `${outs} people`} missing a clock-out` : 'Hours and pay periods' },
   { group: 'Your day', href: '/school/attendance', title: 'Attendance detail', note: att?.unmatched?.length ? `${plural(att.unmatched.length, 'name')} don’t match anyone` : 'Fix a day, check-in sheet, planned absences' },
+  { group: 'Your day', href: '/school/student-attendance', title: 'Student register', note: 'Who is in school today' },
  ]
 
  function move(i, step) {
