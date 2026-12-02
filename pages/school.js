@@ -148,6 +148,7 @@ export default function SchoolDashboard() {
   { group: 'Teaching and learning', href: `/weeklyplans?school=${schoolId}&week=${weekOf}`, title: 'Lesson plans', note: plans ? `${toReview ? `${plural(toReview, 'plan')} to review · ` : ''}${teachers.filter(t => sentIds.has(t.id)).length} of ${teachers.length} sent this week` : '…' },
   { group: 'Teaching and learning', href: '/school/progress', title: 'Student progress', note: 'What VIC is seeing — standards that aren’t landing, and the children behind them' },
   { group: 'Running the school', href: '/hiring', title: 'Hiring', note: hiringNote, lead: toWatch > 0 },
+  { group: 'Running the school', href: '/school/homerooms', title: 'Homerooms', note: 'Who takes each child’s register' },
   { group: 'Teaching and learning', href: '/walkthroughs', title: 'Walkthroughs', note: walks ? (walkCount ? `${plural(walksThisWeek, 'visit')} this week · ${walkCount} this year` : 'Not started yet · start your first') : '…' },
   { group: 'Your day', href: '/school/payroll', title: 'Payroll', note: outs ? `${outs === 1 ? '1 person' : `${outs} people`} missing a clock-out` : 'Hours and pay periods' },
   { group: 'Your day', href: '/school/attendance', title: 'Attendance detail', note: att?.unmatched?.length ? `${plural(att.unmatched.length, 'name')} don’t match anyone` : 'Fix a day, check-in sheet, planned absences' },
