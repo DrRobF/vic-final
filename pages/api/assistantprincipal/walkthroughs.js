@@ -76,7 +76,7 @@ export default async function handler(req,res){
    const teacher=input.staffId?staffById.get(input.staffId):null
    if(input.staffId&&!teacher)return res.status(400).json({error:'That teacher is not on this school’s active staff list.'})
    const observerName=auth.profile?.name||auth.user.email||''
-   const {data:walk,error}=await db.from('ap_walkthroughs').insert({school_id:schoolId,staff_id:input.staffId,teacher_name:input.teacherName,observer_user_id:auth.user.id,observer_name:observerName,subject:input.subject,visit_length:input.visitLength,ratings:input.ratings,strength:input.strength,next_step:input.nextStep,follow_up:input.followUp,shared_feedback:input.sharedFeedback,private_notes:input.privateNotes}).select('id,created_at').single()
+   const {data:walk,error}=await db.from('ap_walkthroughs').insert({school_id:schoolId,staff_id:input.staffId,teacher_name:input.teacherName,observer_user_id:auth.user.id,observer_name:observerName,subject:input.subject,visit_length:input.visitLength,ratings:input.ratings,strength:input.strength,next_step:input.nextStep,follow_up:input.followUp,shared_feedback:input.sharedFeedback,private_notes:input.privateNotes,feedback_shared_at:input.emailTeacher&&teacher?.email?new Date().toISOString():null}).select('id,created_at').single()
    if(error)throw error
    // Suggestions need someone on the staff list to assign to.
    const suggestions=!input.staffId?[]:combineSuggestions(lookForSuggestions(input.ratings),await topicFromNextStep(input.nextStep))
