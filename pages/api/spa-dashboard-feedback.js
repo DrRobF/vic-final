@@ -24,6 +24,12 @@ export default async function handler(req,res){
   const p=pathIds.length?await db.from('educator_learning_paths').select('id,status,assignment_id').in('id',pathIds):{data:[],error:null}
   if(p.error)throw p.error
   const assignments=(a.data||[]).map(x=>({id:x.id,topic:x.topic,note:x.note,due_date:x.due_date,source:x.source,created_at:x.created_at,status:p.data?.find(y=>y.id===x.learning_path_id&&y.assignment_id===x.id)?.status==='completed'?'completed':x.learning_path_id?'started':'not started'}))
-  return res.json({matched:true,walkthroughs:w.data||[],assignments})
+  const weeks=Array.isArray(req.body?.weeks)?req.body.weeks.filter(x=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)).slice(0,2):[]
+  let lessonPlans=null
+  if(weeks.length){
+   const result=await db.from('lesson_weeks').select('week_of').eq('school_id',SCHOOL).eq('staff_id',staffId).in('week_of',weeks).in('status',['submitted','reviewed']).limit(1000)
+   if(!result.error)lessonPlans=weeks.map(week=>({week,submitted:result.data.some(p=>p.week_of===week)}))
+  }
+  return res.json({matched:true,walkthroughs:w.data||[],assignments,lessonPlans})
  }catch(e){console.error('spa dashboard bridge',e?.message);return res.status(503).json({error:'Feedback temporarily unavailable'})}
 }
