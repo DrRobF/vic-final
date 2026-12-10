@@ -32,11 +32,28 @@ export default function Kiosk() {
   try {
    const r = await fetch('/api/kiosk', { headers: { 'x-kiosk-token': t } })
    const d = await r.json().catch(() => ({}))
-   if (d.notKiosk) { setNotKiosk(true); return }
-   if (r.ok) setInfo(d)
+   if (r.status === 401 && d.notKiosk) { setNotKiosk(true); return }
+   if (r.ok) { setInfo(d); setNotKiosk(false) }
   } catch {}
  }
- useEffect(() => { if (token) { loadInfo(token); const id = setInterval(() => loadInfo(token), 5 * 60 * 1000); return () => clearInterval(id) } }, [token])
+ useEffect(() => {
+  if (!token) return
+  const refresh = () => loadInfo(token)
+  const onVisible = () => { if (document.visibilityState === 'visible') refresh() }
+  refresh()
+  const id = setInterval(refresh, 60 * 1000)
+  window.addEventListener('online', refresh)
+  window.addEventListener('focus', refresh)
+  window.addEventListener('pageshow', refresh)
+  document.addEventListener('visibilitychange', onVisible)
+  return () => {
+   clearInterval(id)
+   window.removeEventListener('online', refresh)
+   window.removeEventListener('focus', refresh)
+   window.removeEventListener('pageshow', refresh)
+   document.removeEventListener('visibilitychange', onVisible)
+  }
+ }, [token])
 
  // Send anything saved while the internet was down.
  async function flush() {
@@ -59,7 +76,7 @@ export default function Kiosk() {
   try {
    const r = await fetch('/api/kiosk', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token, code: typed }) })
    const d = await r.json().catch(() => ({}))
-   if (d.notKiosk) setNotKiosk(true)
+   if (r.status === 401 && d.notKiosk) setNotKiosk(true)
    show(r.ok ? { ok: true, text: d.message } : { ok: false, text: d.error || 'That didn’t work. Please try again.' })
   } catch {
    let q; try { q = JSON.parse(read(QUEUE_KEY) || '[]') } catch { q = [] }
