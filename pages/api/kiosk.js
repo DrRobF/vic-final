@@ -12,7 +12,9 @@ export const codeSecret = () => process.env.KIOSK_CODE_SECRET || process.env.SUP
 
 async function kioskFor(db, token) {
  if (typeof token !== 'string' || token.length < 30 || token.length > 100) return null
- const { data } = await db.from('ap_kiosks').select('id,school_id,revoked,claimed_at,fail_count,fail_window_start,locked_until').eq('token_hash', tokenHash(token)).maybeSingle()
+ const { data, error } = await db.from('ap_kiosks').select('id,school_id,revoked,claimed_at,fail_count,fail_window_start,locked_until').eq('token_hash', tokenHash(token)).maybeSingle()
+ // A failed lookup is not proof that a device was revoked. Preserve its authorization on transient outages.
+ if (error) throw error
  return data && !data.revoked && data.claimed_at ? data : null
 }
 
