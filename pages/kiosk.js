@@ -4,18 +4,50 @@ import { useEffect, useRef, useState } from 'react'
 const TOKEN_KEY = 'askvic-kiosk-token', QUEUE_KEY = 'askvic-kiosk-queue'
 const read = k => { try { return localStorage.getItem(k) } catch { return null } }
 const write = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v) } catch {} }
-// The kiosk pass lives in three places so a restart, a power blip, or a browser that clears storage over the weekend
-// doesn't knock the computer back to the setup screen: local storage, a long-life cookie, and the page address (#k=…).
+// Back up the device credential in local storage, a long-life cookie, IndexedDB, and the private page address (#k=…).
+// A managed browser that wipes all site data still needs its private startup address configured locally.
 // Set the browser's start page to the address shown here and the kiosk comes back on its own every morning.
 const TOKEN_RE = /^[A-Za-z0-9_-]{30,100}$/
 const readCookie = () => { try { const m = document.cookie.match(/(?:^|; )askvic_kiosk=([^;]+)/); return m ? decodeURIComponent(m[1]) : null } catch { return null } }
 const readHash = () => { try { return new URLSearchParams(window.location.hash.slice(1)).get('k') } catch { return null } }
+// IndexedDB survives some browser cleanup routines that remove cookies and localStorage.
+function deviceBackup(value) {
+ return new Promise(resolve => {
+  let finished = false
+  const finish = result => { if (!finished) { finished = true; clearTimeout(timer); resolve(result) } }
+  const timer = setTimeout(() => finish(null), 2500)
+  try {
+   const request = indexedDB.open('askvic-kiosk-device', 1)
+   request.onupgradeneeded = () => { if (!request.result.objectStoreNames.contains('settings')) request.result.createObjectStore('settings') }
+   request.onerror = () => finish(null)
+   request.onsuccess = () => {
+    const db = request.result
+    if (finished) { db.close(); return }
+    try {
+     const tx = db.transaction('settings', value === undefined ? 'readonly' : 'readwrite')
+     const store = tx.objectStore('settings')
+     const op = value === undefined ? store.get(TOKEN_KEY) : value === null ? store.delete(TOKEN_KEY) : store.put(value, TOKEN_KEY)
+     let result = null
+     op.onsuccess = () => { result = value === undefined ? op.result : true }
+     tx.oncomplete = () => { db.close(); finish(result) }
+     tx.onerror = tx.onabort = () => { db.close(); finish(null) }
+    } catch { db.close(); finish(null) }
+   }
+  } catch { finish(null) }
+ })
+}
 function rememberToken(t) {
+ void deviceBackup(t)
  write(TOKEN_KEY, t)
  try { document.cookie = t ? `askvic_kiosk=${encodeURIComponent(t)}; Max-Age=${400 * 86400}; Path=/kiosk; SameSite=Strict; Secure` : 'askvic_kiosk=; Max-Age=0; Path=/kiosk' } catch {}
  try { window.history.replaceState(null, '', t ? `/kiosk#k=${t}` : '/kiosk') } catch {}
 }
-function findToken() { return [read(TOKEN_KEY), readCookie(), readHash()].find(t => t && TOKEN_RE.test(t)) || null }
+async function findToken() {
+ const saved = [readHash(), read(TOKEN_KEY), readCookie()].find(t => typeof t === 'string' && TOKEN_RE.test(t))
+ if (saved) return saved
+ const backup = await deviceBackup()
+ return typeof backup === 'string' && TOKEN_RE.test(backup) ? backup : null
+}
 const fmt12 = t => { if (!t) return ''; const [h, m] = t.split(':').map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}` }
 
 // The office check-in screen. Full screen, big keys, works with a keyboard or a touch screen.
@@ -23,8 +55,25 @@ export default function Kiosk() {
  const [token, setToken] = useState(null), [info, setInfo] = useState(null), [notKiosk, setNotKiosk] = useState(false)
  const [setupCode, setSetupCode] = useState(''), [setupErr, setSetupErr] = useState(''), [code, setCode] = useState(''), [msg, setMsg] = useState(null), [busy, setBusy] = useState(false), [now, setNow] = useState(new Date()), [queued, setQueued] = useState(0)
  const input = useRef(null), clearTimer = useRef(null)
+ const [storageStatus, setStorageStatus] = useState('')
+ async function protectStorage() {
+  try {
+   const saved = await deviceBackup(token)
+   const persistent = await navigator.storage?.persist?.()
+   setStorageStatus(persistent && saved ? 'Browser storage protection enabled. Keep the private startup address as a backup.' : saved ? 'Local backup saved. This browser did not grant storage protection; configure its private startup address.' : 'Browser storage could not be protected. Configure its private startup address.')
+  } catch { setStorageStatus('Storage protection is unavailable. Configure the private startup address.') }
+ }
 
- useEffect(() => { const t = findToken(); if (t) rememberToken(t); setToken(t || ''); if (!t) setNotKiosk(true) }, [])
+ useEffect(() => {
+  let active = true
+  findToken().then(t => {
+   if (!active) return
+   if (t) rememberToken(t)
+   setToken(t || '')
+   setNotKiosk(!t)
+  })
+  return () => { active = false }
+ }, [])
  useEffect(() => { const id = setInterval(() => setNow(new Date()), 15000); return () => clearInterval(id) }, [])
 
  async function loadInfo(t = token) {
@@ -100,9 +149,9 @@ export default function Kiosk() {
 
  return <div className="k">
   <Head><title>{info?.school ? `${info.school} · Check in` : 'Check in'}</title><meta name="robots" content="noindex" /></Head>
-  {notKiosk ? <main className="setup">
+  {token === null ? <main className="setup"><h1>Restoring this kiosk…</h1></main> : notKiosk ? <main className="setup">
    <h1>This computer isn’t set up as the check-in kiosk</h1>
-   <p>Have a setup code from your principal? Type it here. After it turns on, make this page the browser’s start page so the kiosk comes back by itself after a restart.</p>
+   <p>Have a setup code from your principal? Type it here. If this computer was already activated, open its saved private startup address first. Otherwise enter a new setup code.</p>
    <form onSubmit={claim} className="claim"><input value={setupCode} onChange={e => setSetupCode(e.target.value.toUpperCase())} placeholder="ABCD-1234" maxLength={9} autoFocus aria-label="Setup code" /><button type="submit" disabled={setupCode.replace(/[^A-Z0-9]/g, '').length !== 8}>Turn on kiosk</button></form>
    {setupErr && <p className="err" role="alert">{setupErr}</p>}
    <p className="small">School leaders: make a code on <strong>Staff attendance → AskVic check-in kiosk → Set up another computer</strong>, or <a href="/school-login?next=/school/attendance">log in here</a>.</p>
@@ -133,6 +182,7 @@ export default function Kiosk() {
      <article><p className="eyebrow">Afternoon</p><p>{info?.afternoon || 'No afternoon announcement.'}</p></article>
     </div>
    </section>
+   {info && <details className="small"><summary>Office setup: prevent overnight resets</summary><p>On this dedicated computer, bookmark the current full address (including the private part after #k=), and set that same address as the browser’s startup page. Do not share or email it. Use a regular browser profile, not Guest or Incognito. Ask IT to exclude this site from scheduled browser data clearing.</p><button type="button" onClick={protectStorage}>Protect this kiosk’s browser storage</button>{storageStatus && <p role="status">{storageStatus}</p>}</details>}
   </main>}
   <style jsx>{`
    .k{min-height:100vh;background:radial-gradient(1100px 500px at 90% -10%,rgba(34,211,238,.16),transparent 60%),var(--vic-ink);color:var(--vic-ink-text);font-family:var(--font-body)}
