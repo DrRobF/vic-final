@@ -1,4 +1,5 @@
 import { requireLessonEducator } from '../../../lib/lesson-designer-auth'
+import { resolveSchoolId } from '../../../lib/school-scope.mjs'
 
 // Taking the register.
 //
@@ -16,11 +17,13 @@ import { requireLessonEducator } from '../../../lib/lesson-designer-auth'
 // who looked at the room marks them. "Not taken" and "present" are different facts and the
 // office needs to tell them apart, so an unmarked child comes back with status null.
 //
-// SCOPING NOTE: as in /api/school/students, classes are not tied to a school -- only to a
-// teacher. A leader's school comes from their ap_memberships row. A homeroom teacher has no
-// membership, so their school is resolved as the only school on the instance, and the
-// request is refused if there is more than one. Before a second school is onboarded, classes
-// need a school_id and this resolution must be replaced.
+// SCOPED by classes.school_id. A leader's school comes from their ap_memberships row; a homeroom
+// teacher has no membership, so theirs comes from the classes they teach.
+//
+// This used to resolve a teacher's school by counting the schools on the instance and refusing if
+// there was more than one -- honest while AskVic had one school, and a hard stop for every teacher
+// the day a second one signed up. A teacher whose classes belong to no school now gets told to ask
+// their principal, which is a thing they can act on.
 
 export const config = { api: { bodyParser: { sizeLimit: '256kb' } } }
 
@@ -44,17 +47,24 @@ export default async function handler(req, res) {
   if (mErr) throw mErr
   const leader = (memberships || []).find(m => ['owner', 'principal', 'admin'].includes(String(m.role)))
 
-  let schoolId = leader?.school_id || ''
+  // A teacher's school comes from the classes they teach, never from counting the schools on
+  // the instance.
+  const { data: myClasses, error: mcErr } = await db.from('classes')
+   .select('id, school_id').eq('teacher_id', me).limit(500)
+  if (mcErr) throw mcErr
+  const schoolId = resolveSchoolId({ membership: leader, classes: myClasses })
   if (!schoolId) {
-   const { data: schools, error: sErr } = await db.from('ap_schools').select('id').limit(2)
-   if (sErr) throw sErr
-   if ((schools || []).length !== 1) return res.status(403).json({ error: 'Ask your principal to give your account school access.' })
-   schoolId = schools[0].id
+   return res.status(403).json({
+    error: leader
+     ? 'Your account is not attached to a school yet.'
+     : 'None of your classes belong to a school yet. Ask your principal to attach them.',
+   })
   }
 
-  // The homerooms this person may mark.
+  // The homerooms this person may mark, at this school only.
   const { data: homerooms, error: hErr } = await db.from('classes')
-   .select('id, class_name, class_code, teacher_id, grade_level').eq('is_homeroom', true).limit(500)
+   .select('id, class_name, class_code, teacher_id, grade_level, school_id')
+   .eq('is_homeroom', true).eq('school_id', schoolId).limit(500)
   if (hErr) throw hErr
   const mine = (homerooms || []).filter(c => Number(c.teacher_id) === Number(me))
   const allowedClasses = leader ? (homerooms || []) : mine

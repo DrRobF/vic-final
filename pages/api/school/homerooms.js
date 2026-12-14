@@ -1,4 +1,5 @@
 import { requirePrincipal, requireSchool } from '../../../lib/assistant-principal-auth'
+import { enrolledStudentIds, mergeStudents } from '../../../lib/school-scope.mjs'
 
 // Which class owns a child's day.
 //
@@ -13,10 +14,14 @@ import { requirePrincipal, requireSchool } from '../../../lib/assistant-principa
 // So it is checked here, before the write, and a save that would break it is refused with
 // the children named -- not saved and then reported.
 //
-// SCOPING NOTE: as in /api/school/students, students and classes are not yet tied to a
-// school -- classes belong to a teacher only. So this reads every class. Before a second
-// school is onboarded this must be narrowed to the school's own classes, or one school's
-// leader would be setting another school's homerooms.
+// SCOPED to the caller's school by classes.school_id. This used to read every class there was,
+// which was the most dangerous of the three single-school assumptions: the save below writes the
+// whole set at once -- the classes you name become homerooms and every other class stops being
+// one -- so School A saving its homerooms would have switched off School B's, and School B's
+// register would have emptied the next morning with nobody able to see why.
+//
+// Classes with no school_id are not visible here. That is deliberate: a class nobody has placed
+// is not silently handed to whichever leader opens this screen first.
 
 export const config = { api: { bodyParser: { sizeLimit: '32kb' } } }
 
@@ -42,14 +47,30 @@ export default async function handler(req, res) {
   const db = auth.admin
 
   async function load() {
-   const [{ data: classes, error: cErr }, { data: enrols, error: eErr }, { data: staff, error: sErr }, { data: students, error: stErr }] = await Promise.all([
-    db.from('classes').select('id,class_name,class_code,teacher_id,grade_level,is_homeroom').limit(500),
-    db.from('enrollments').select('student_id,class_id').limit(20000),
+   const { data: classes, error: cErr } = await db.from('classes')
+    .select('id,class_name,class_code,teacher_id,grade_level,is_homeroom,school_id')
+    .eq('school_id', schoolId).limit(500)
+   if (cErr) throw cErr
+   const classIds = (classes || []).map(c => Number(c.id))
+
+   const { data: enrols, error: eErr } = classIds.length
+    ? await db.from('enrollments').select('student_id,class_id').in('class_id', classIds).limit(20000)
+    : { data: [], error: null }
+   if (eErr) throw eErr
+
+   // This school's enrolled children: those in its classes, plus those on its roster who have
+   // no class yet -- the second half is who this screen exists to surface.
+   const enrolledIds = enrolledStudentIds(enrols, classIds)
+   const [{ data: placed, error: pErr }, { data: unplaced, error: uErr }, { data: staff, error: sErr }] = await Promise.all([
+    enrolledIds.length
+     ? db.from('users').select('id,name,grade_level').eq('role', 'student').eq('enrollment_status', 'enrolled').in('id', enrolledIds.slice(0, 5000)).limit(5000)
+     : Promise.resolve({ data: [], error: null }),
+    db.from('users').select('id,name,grade_level').eq('role', 'student').eq('enrollment_status', 'enrolled').eq('school_id', schoolId).limit(5000),
     db.from('users').select('id,name').in('role', ['teacher', 'principal']).limit(1000),
-    db.from('users').select('id,name,grade_level').eq('role', 'student').eq('enrollment_status', 'enrolled').limit(5000),
    ])
-   if (cErr || eErr || sErr || stErr) throw cErr || eErr || sErr || stErr
-   return { classes: classes || [], enrols: enrols || [], staff: staff || [], students: students || [] }
+   if (pErr || uErr || sErr) throw pErr || uErr || sErr
+
+   return { classes: classes || [], enrols: enrols || [], staff: staff || [], students: mergeStudents(placed, unplaced) }
   }
 
   // How many homerooms each enrolled child would have, given a set of homeroom class ids.
@@ -87,16 +108,18 @@ export default async function handler(req, res) {
     })
    }
 
-   // Write the whole set: the classes named become homerooms, every other class stops being
-   // one. Scoped by id rather than a bare UPDATE, so nothing outside this list is touched.
+   // Write the whole set: the classes named become homerooms, every other class at THIS school
+   // stops being one. data.classes is scoped to the caller's school, so turnOff cannot reach
+   // another school's rooms, and the .eq('school_id') on both writes makes that true at the
+   // database rather than only in the list we built.
    const allIds = data.classes.map(c => Number(c.id))
    const turnOff = allIds.filter(id => !ids.includes(id))
    if (turnOff.length) {
-    const { error } = await db.from('classes').update({ is_homeroom: false }).in('id', turnOff)
+    const { error } = await db.from('classes').update({ is_homeroom: false }).eq('school_id', schoolId).in('id', turnOff)
     if (error) throw error
    }
    if (ids.length) {
-    const { error } = await db.from('classes').update({ is_homeroom: true }).in('id', ids)
+    const { error } = await db.from('classes').update({ is_homeroom: true }).eq('school_id', schoolId).in('id', ids)
     if (error) throw error
    }
   }
