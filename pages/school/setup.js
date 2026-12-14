@@ -57,6 +57,7 @@ export default function SchoolSetup() {
    ['/school/students', 'Student logins', 'Every student and the username they sign in with. Downloadable.'],
    account?.manageAccounts && ['/admin/classrooms', 'Classrooms', 'Create classes for teachers and manage rosters.'],
    account?.manageAccounts && ['/admin/import-roster', 'Upload a roster', 'Add a whole class from a spreadsheet.'],
+   ['/school/grades', 'Weekly gradebook', 'One score a week per child per subject, and which classes are graded on what.'],
   ]],
   ['Check-in & pay', [
    ['/school/attendance', 'Check-in kiosks, codes & sheets', 'Set up a check-in computer, staff codes, school hours, announcements, your Google Sheets.'],

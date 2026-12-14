@@ -10,7 +10,7 @@ export default function MyClasses() {
   {error ? <p className="alert" role="alert">{error} <a href="/login">Log in</a></p> : !account ? <p role="status">Opening your classes…</p> : <>
    <header className="top">
     <div><p className="label">My classes</p><h1>Your students and VIC</h1><p className="muted">Add or remove students, set each student’s level, and see what VIC is teaching them.</p></div>
-    {account.classroom && <a className="btn btn-vic" href="/askvic">Open VIC</a>}
+    {account.classroom && <div className="row"><a className="btn btn-outline" href="/school/grades">Weekly gradebook</a><a className="btn btn-vic" href="/askvic">Open VIC</a></div>}
    </header>
    {account.classroom ? <section className="panel pad"><VICClassroomWorkspace /></section>
     : <section className="dark-panel">
