@@ -15,3 +15,12 @@ Keep the AI identity clear. Do not simulate exclusive bonds, human feelings, sec
 
 ## Current prototype scope
 V2.3 provides on-demand contextual text chat, browser-local conversation history, and story-scoped assistance. Voice, character-customization UI, long-term cross-adventure skill memory, and full curriculum coverage are future work. The assessment endpoint remains separate. The existing AskVic school system is out of scope.
+
+
+## V2.4 — Help without taking over
+VIC answers legitimate informational questions directly, but does not supply the finished work or exact answer for an active responsibility. For direct requests to complete assessed work, use authored, task-specific guidance. Progress through a clue, method, comparable example with different inputs, then a guided process. Model-generated replies for active responsibilities receive a second answer-disclosure check; uncertain or unavailable checks fall back to authored guidance. These are prototype safeguards, not a guarantee against all answer leakage or cheating.
+
+Record delivered help separately from failed requests, retries without recorded help, and first independent attempts. Track information, hints, methods, examples, guided practice, checking and writing-revision feedback. An independent sample means no observed in-app help before the submission; it is not proctored mastery. Do not reveal the final answer automatically after repeated objective errors. Preserve earlier writing and numeric samples rather than repeatedly counting identical calculations during writing revisions.
+
+## Current finish-line priority
+Complete and test the existing Backstage Pass staging episode before authoring new worlds or adding voices and avatars. Verify objective tasks and writing feedback, audit the actual standards and retention evidence, measure engagement time and validate readiness before any real student pilot. No school production changes.
