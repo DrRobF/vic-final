@@ -32,6 +32,17 @@ const RETURNS={
  "stage-rentals":{content:"I've got the request, but I can't confirm the reservation until I understand how your choices will work for the performers. I don't want us paying for equipment we don't need.",proofread:"I've got the request, but I'm holding the reservation message for now. The rental desk needs a clear, professional request so there isn't a mix-up."},
  "stage-schedule":{content:"I can't take this request to the festival team yet. I need a clear explanation of how the crew will use its time and why the extra minute is necessary.",proofread:"I've received the schedule. I'm holding the request before sending it to the festival team. It needs to be clear and credible if I'm going to negotiate on your behalf."}
 };
+const NEEDS={
+ "stage-plan-v13":{accuracy:"I need the written brief and drawing to agree before anyone starts moving equipment.",reasoning:"I need to understand why you placed the musicians where you did; otherwise I can't explain your decisions to the crew.",audience:"My crew hasn't met these musicians. They need instructions they can actually follow.",clarity:"My crew needs to be able to read the brief quickly during setup without having to guess what you mean."},
+ "stage-crew-brief":{accuracy:"I need the instructions to match the actual positions in the drawing. I can't risk sending equipment to the wrong place.",reasoning:"I still need to know how these positions help the musicians work together. Otherwise I can't explain the arrangement when I brief my teams.",audience:"I need instructions for my teams and a separate explanation the musicians can use. I can't send them the same vague message.",clarity:"I'm not comfortable distributing these instructions as they stand. My crew needs to understand them at a glance when they're setting up."},
+ "stage-conflict":{accuracy:"I need us to agree on what's actually happening before we make another decision about rehearsal.",reasoning:"I still need to know why your suggestion would help resolve the disagreement, rather than just move it to the next rehearsal.",audience:"We need a workable suggestion that acknowledges what the musicians are worried about.",clarity:"I don't want the band interpreting this message in different ways. We need to know what we're actually going to try."},
+ "stage-rentals":{accuracy:"The written request needs to agree with the selected equipment. The rental desk can't reserve items on contradictory instructions.",reasoning:"I still need to know how these choices will help the performers hear themselves and make the show work.",audience:"The rental desk needs a usable request, not just a list of ideas.",clarity:"The equipment crew needs to be able to tell which items you're requesting and why without guessing."},
+ "stage-schedule":{accuracy:"Your explanation needs to agree with the crew timeline. I can't promise festival staff something the schedule doesn't support.",reasoning:"I need to explain why the extra time is necessary if I'm going to negotiate it with festival staff.",audience:"I need a request I can actually take into the scheduling meeting.",clarity:"I need to be able to explain your plan clearly when the festival team asks how the crew will use its time."}
+};
+function recipientNeed(context,criteria){
+ const key=["accuracy","reasoning","audience","clarity"].find(k=>criteria[k].status!=="met");
+ return NEEDS[context.scene]?.[key]||RETURNS[context.scene].content;
+}
 export function buildContext(body){
  if(body&&Object.hasOwn(EXTRA,body.scene)){
   if(Object.keys(body).some(k=>!['scene','message','details'].includes(k))||typeof body.message!=='string'||!body.message.trim()||body.message.length>4000||typeof body.details!=='object'||body.details===null||JSON.stringify(body.details).length>2000)throw Error('Invalid message.');
@@ -112,12 +123,13 @@ export function validateReview(raw,context){
   else if(criteria[k].status!=="met"){criteria[k]={...criteria[k],status:"uncertain",reason:"No specific verifiable correction identified; not scored as an error."}}
  }
  const contentReady=keys.filter(k=>!conventionKeys.includes(k)).every(k=>criteria[k].status==="met");
+ if(["accuracy","reasoning","audience","clarity"].some(k=>criteria[k].status==="uncertain"))evidenceUncertain=true;
  const writingReady=actionable.length===0;
  const hasQuestion=/\?|(?:\b(?:can|could|would|will)\s+you\b|\b(?:please|try to)\s+(?:tell|explain|clarify|describe|add|fix|correct|revise|check|edit|write|elaborate|include|share)\b)/i.test(raw.characterReply);
  const followUp=!contentReady&&(raw.followUpRequired===true||hasQuestion);
  const decision=evidenceUncertain?"clarify":!contentReady||!writingReady||followUp?"revise":"provisionally_ready";
  const returnKind=evidenceUncertain?"technical":!contentReady?"content":!writingReady?"proofread":"accepted";
- const characterReply=evidenceUncertain?"The reply couldn't be verified yet.":returnKind==="accepted"?PURPOSES[context.scene].accepted:RETURNS[context.scene][returnKind];
+ const characterReply=evidenceUncertain?"The reply couldn't be verified yet.":returnKind==="accepted"?PURPOSES[context.scene].accepted:returnKind==="content"?recipientNeed(context,criteria):RETURNS[context.scene].proofread;
  return {criteria,edits:actionable,characterReply,returnKind,realWorldPurpose:PURPOSES[context.scene].why,vicGuidance:evidenceUncertain?"Your writing has not been marked wrong. Send the saved message again so I can verify my feedback.":contentReady?(writingReady?"Your message communicates the information needed.":"Make the specific edits below, then send your message again."):raw.vicGuidance,decision,followUpRequired:followUp,benchmarkEvidence:[{code:'ELA.5.C.1.3',criteria:['accuracy','reasoning','audience','clarity'],scope:'partial writing sample'},{code:'ELA.5.C.3.1',criteria:conventionKeys,scope:'sample only'}],mastery:false,adultReviewRequired:false};
 }
 // Best-effort per-instance throttle; not a global spending limit.
