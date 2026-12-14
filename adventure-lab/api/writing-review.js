@@ -136,7 +136,23 @@ export function validateReview(raw,context){
  const returnKind=evidenceUncertain?"technical":!contentReady?"content":!writingReady?"proofread":"accepted";
  const channel=context.recipient?CREW_CHANNELS[context.recipient]:null;
  const missing=["accuracy","reasoning","audience","clarity"].find(k=>criteria[k].status!=="met");
- const characterReply=evidenceUncertain?"The reply couldn't be verified yet.":channel?(returnKind==="accepted"?channel.accepted:returnKind==="proofread"?channel.proofread:channel.needs[missing]):returnKind==="accepted"?PURPOSES[context.scene].accepted:returnKind==="content"?recipientNeed(context,criteria):RETURNS[context.scene].proofread;
+ let characterReply=evidenceUncertain?"The reply couldn't be verified yet.":channel?(returnKind==="accepted"?channel.accepted:returnKind==="proofread"?channel.proofread:channel.needs[missing]):returnKind==="accepted"?PURPOSES[context.scene].accepted:returnKind==="content"?recipientNeed(context,criteria):RETURNS[context.scene].proofread;
+ // A recipient must identify the actual problem, not merely demand "better" work.
+ // Exact excerpts come from the submitted message, never from a fabricated quote.
+ if(returnKind==="proofread"&&actionable.length){
+  const e=actionable[0],quote=e.sentence.length<=180?e.sentence:e.original;
+  const audience=context.recipient==="band"?"We": "I";
+  const specific=e.category==="capitalization"?"The sentence beginning isn't written with a capital letter.":e.category==="spelling"?"The wording contains a spelling mistake.":e.category==="punctuation"?"The punctuation in that part needs attention.":"That part isn't written as a clear, complete thought.";
+  const practical=context.recipient==="band"?"We need a message we can all read the same way at rehearsal.":context.recipient==="crew"?"I need a professional note I can hand to my teams as it stands.":"I need a clear, professional document I can use without editing it myself.";
+  characterReply=audience+" noticed this in your message: “"+quote+"” "+specific+" "+practical;
+ }
+ if(returnKind==="content"&&channel){
+  const c=criteria[missing],hasEvidence=c?.evidence?.length>0;
+  if(missing==="accuracy"&&!hasEvidence)characterReply=context.recipient==="crew"?"I still need the actual positions and setup instructions for Marcus and Tyler. My teams can't work from a note that leaves those details out.":"We still need to know where you're putting us and why. We can't rehearse from a message that doesn't explain the arrangement.";
+  if(missing==="reasoning"&&context.recipient==="crew")characterReply="I can see the drawing, but I need you to explain how Marcus will follow Tyler from those positions. My teams need to know what the arrangement is meant to accomplish before they set up.";
+  if(missing==="reasoning"&&context.recipient==="band")characterReply="We know where the drawing puts us, but we still need your reasons. How does the arrangement help the musicians who raised concerns about seeing each other or being seen by the audience?";
+ }
+
  return {criteria,edits:actionable,characterReply,returnKind,recipient:context.recipient||null,realWorldPurpose:PURPOSES[context.scene].why,vicGuidance:evidenceUncertain?"Your writing has not been marked wrong. Send the saved message again so I can verify my feedback.":contentReady?(writingReady?"Your message communicates the information needed.":"Make the specific edits below, then send your message again."):raw.vicGuidance,decision,followUpRequired:followUp,benchmarkEvidence:[{code:'ELA.5.C.1.3',criteria:['accuracy','reasoning','audience','clarity'],scope:'partial writing sample'},{code:'ELA.5.C.3.1',criteria:conventionKeys,scope:'sample only'}],mastery:false,adultReviewRequired:false};
 }
 // Best-effort per-instance throttle; not a global spending limit.
@@ -151,7 +167,7 @@ const messages={provider_auth:"VIC’s AI connection was rejected. Check the Adv
 const tested=new Set();
 export default async function handler(req,res){
  res.setHeader('Cache-Control','no-store');
- if(req.method==='GET'&&!["1","crew","weak","capital","comma","crew-only","band-only","band-weak"].includes(req.query?.selftest))return res.status(200).json({enabled:!!process.env.OPENAI_API_KEY,protectedLab:true,version:"2.6"});
+ if(req.method==='GET'&&!["1","crew","weak","capital","comma","crew-only","band-only","band-weak"].includes(req.query?.selftest))return res.status(200).json({enabled:!!process.env.OPENAI_API_KEY,protectedLab:true,version:"2.7"});
  if(!process.env.OPENAI_API_KEY)return res.status(503).json({code:"not_configured",error:"VIC is not connected."});
  let context;
  if(req.method==="GET"&&["1","crew","weak","capital","comma","crew-only","band-only","band-weak"].includes(req.query?.selftest)){
