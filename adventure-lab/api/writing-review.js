@@ -141,10 +141,10 @@ export function validateReview(raw,context){
  // Exact excerpts come from the submitted message, never from a fabricated quote.
  if(returnKind==="proofread"&&actionable.length){
   const e=actionable[0],quote=e.sentence.length<=180?e.sentence:e.original;
-  const audience=context.recipient==="band"?"We": "I";
-  const specific=e.category==="capitalization"?"The sentence beginning isn't written with a capital letter.":e.category==="spelling"?"The wording contains a spelling mistake.":e.category==="punctuation"?"The punctuation in that part needs attention.":"That part isn't written as a clear, complete thought.";
-  const practical=context.recipient==="band"?"We need a message we can all read the same way at rehearsal.":context.recipient==="crew"?"I need a professional note I can hand to my teams as it stands.":"I need a clear, professional document I can use without editing it myself.";
-  characterReply=audience+" noticed this in your message: “"+quote+"” "+specific+" "+practical;
+  const speaker=context.recipient==="band"?"We":"I";
+  const recipient=context.recipient==="band"?"the rest of the band":context.recipient==="crew"?"my equipment teams":"the festival team";
+  const problem=e.category==="capitalization"?"The opening word needs a capital letter.":e.category==="spelling"?"Check the spelling of “"+e.original+"”.":e.category==="punctuation"?"Take another look at how you've separated the ideas in that line.":"That part needs to express a complete, clear thought.";
+  characterReply=speaker+" noticed this line in your message: “"+quote+"” "+problem+" "+(context.recipient==="band"?"We need a clear message everyone can work from.":"I need a professional version I can hand directly to "+recipient+", without having to edit it myself.");
  }
  if(returnKind==="content"&&channel){
   const c=criteria[missing],hasEvidence=c?.evidence?.length>0;
@@ -167,13 +167,13 @@ const messages={provider_auth:"VIC’s AI connection was rejected. Check the Adv
 const tested=new Set();
 export default async function handler(req,res){
  res.setHeader('Cache-Control','no-store');
- if(req.method==='GET'&&!["1","crew","weak","capital","comma","crew-only","band-only","band-weak"].includes(req.query?.selftest))return res.status(200).json({enabled:!!process.env.OPENAI_API_KEY,protectedLab:true,version:"2.7"});
+ if(req.method==='GET'&&!["1","crew","weak","capital","comma","crew-only","band-only","band-weak","band-capital"].includes(req.query?.selftest))return res.status(200).json({enabled:!!process.env.OPENAI_API_KEY,protectedLab:true,version:"2.7"});
  if(!process.env.OPENAI_API_KEY)return res.status(503).json({code:"not_configured",error:"VIC is not connected."});
  let context;
- if(req.method==="GET"&&["1","crew","weak","capital","comma","crew-only","band-only","band-weak"].includes(req.query?.selftest)){
+ if(req.method==="GET"&&["1","crew","weak","capital","comma","crew-only","band-only","band-weak","band-capital"].includes(req.query?.selftest)){
   const test=req.query.selftest;if(tested.has(test))return res.status(429).json({code:"test_already_run"});tested.add(test);
   context=buildContext({scene:"stage-conflict",message:"Jade helped start the band and used to sing its songs. I would give her a visible solo while Nova leads the vocals, so both can contribute.",details:{contact:"Discuss the performance arrangement together"}});
-  if(test!=="1")context=buildContext({scene:"stage-crew-brief",...(["crew-only","band-only","band-weak"].includes(test)?{recipient:test==="crew-only"?"crew":"band"}:{}),layout:["Crew access","Tyler · Drums","Marcus · Bass","Crew access","Sophie · Keys","Jade · Guitar","Nova · Vocals","Eli · Guitar"],brief:"The bass and drums are beside each other.",crewNote:test==="weak"?"Blah blah blah.":test==="comma"?"Ben, Marcus is in zone 3 beside Tyler in zone 2 so he can watch Tyler for rhythm changes. Please keep zones 1 and 4 clear for crew access.":"Ben, Marcus is in zone 3 beside Tyler in zone 2, so he can watch Tyler for rhythm changes. Please keep zones 1 and 4 clear for crew access.",bandNote:["weak","band-weak"].includes(test)?"Whatever.":test==="capital"?"Nova and Jade are in zones 7 and 6 near the audience, so both can be seen. tyler is in the back, but Marcus can see him. let’s try the arrangement at rehearsal and adjust if needed.":"Nova and Jade are in zones 7 and 6 near the audience, so both can be seen. Tyler is in the back, but Marcus can see him. Let's try the arrangement at rehearsal and adjust if needed."});
+  if(test!=="1")context=buildContext({scene:"stage-crew-brief",...(["crew-only","band-only","band-weak","band-capital"].includes(test)?{recipient:test==="crew-only"?"crew":"band"}:{}),layout:["Crew access","Tyler · Drums","Marcus · Bass","Crew access","Sophie · Keys","Jade · Guitar","Nova · Vocals","Eli · Guitar"],brief:"The bass and drums are beside each other.",crewNote:test==="weak"?"Blah blah blah.":test==="comma"?"Ben, Marcus is in zone 3 beside Tyler in zone 2 so he can watch Tyler for rhythm changes. Please keep zones 1 and 4 clear for crew access.":"Ben, Marcus is in zone 3 beside Tyler in zone 2, so he can watch Tyler for rhythm changes. Please keep zones 1 and 4 clear for crew access.",bandNote:["weak","band-weak"].includes(test)?"Whatever.":["capital","band-capital"].includes(test)?"Nova and Jade are in zones 7 and 6 near the audience, so both can be seen. tyler is in the back, but Marcus can see him. let’s try the arrangement at rehearsal and adjust if needed.":"Nova and Jade are in zones 7 and 6 near the audience, so both can be seen. Tyler is in the back, but Marcus can see him. Let's try the arrangement at rehearsal and adjust if needed."});
  }else{
   if(req.method!=="POST"){res.setHeader("Allow","GET, POST");return res.status(405).json({code:"method"});}
   const origin=req.headers.origin,host=req.headers.host;
