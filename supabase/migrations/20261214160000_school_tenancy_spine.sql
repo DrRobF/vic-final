@@ -1,5 +1,9 @@
 -- A child belongs to a school (Dec 14, 2026).
 --
+-- Applied to production on Dec 16 2026 as migration school_tenancy_spine. It attached all 28
+-- classes, 80 enrolled children and 13 staff at Saint Peter's; the 15 rows left null are withdrawn
+-- children with no class, which is the correct answer for them.
+--
 -- AskVic has carried two identity systems side by side. The leadership side -- ap_schools,
 -- ap_memberships, ap_staff, attendance, hiring, walkthroughs -- is properly multi-tenant on a
 -- school UUID and has been since it was built. The teaching side -- users, classes, enrollments,
