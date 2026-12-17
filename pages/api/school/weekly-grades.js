@@ -4,6 +4,7 @@ import {
   mondayOf, isWeek, completion, slipping,
 } from '../../../lib/weekly-grades.mjs'
 import { schoolClock } from '../../../lib/assistant-principal-rules.mjs'
+import { moduleVerdict } from '../../../lib/school-modules.mjs'
 
 // The weekly gradebook.
 //
@@ -79,7 +80,14 @@ export default async function handler(req, res) {
       })
     }
 
-    const { data: school } = await db.from('ap_schools').select('id, name, time_zone').eq('id', schoolId).maybeSingle()
+    // Has this school bought the gradebook? Every module asks this the same way. A school with
+    // modules_enforced false -- which is every school today, including the founder schools --
+    // passes straight through, so this cannot switch anything off that works now.
+    const { data: school } = await db.from('ap_schools').select('id, name, time_zone, modules_enforced').eq('id', schoolId).maybeSingle()
+    const { data: moduleRows } = await db.from('school_modules')
+      .select('module, status, expires_at').eq('school_id', schoolId)
+    const verdict = moduleVerdict({ module: 'gradebook', rows: moduleRows || [], enforced: !!school?.modules_enforced })
+    if (!verdict.allowed) return res.status(403).json({ error: verdict.reason, module: 'gradebook' })
     const today = schoolClock(new Date(), school?.time_zone || 'America/New_York').date
     const thisWeek = mondayOf(today)
 
