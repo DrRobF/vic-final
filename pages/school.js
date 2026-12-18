@@ -154,6 +154,7 @@ export default function SchoolDashboard() {
   { group: 'Your day', href: '/school/attendance', title: 'Attendance detail', note: att?.unmatched?.length ? `${plural(att.unmatched.length, 'name')} don’t match anyone` : 'Fix a day, check-in sheet, planned absences' },
   { group: 'Your day', href: '/school/student-attendance', title: 'Student register', note: 'Who is in school today' },
   { group: 'Your day', href: '/school/grades', title: 'Weekly gradebook', note: 'One score a week per child, and who is slipping' },
+  { group: 'Set up', href: '/school/attendance-setup', title: 'Attendance setup', note: 'Closures, what absences count from, and history from before AskVic' },
  ]
 
  function move(i, step) {
