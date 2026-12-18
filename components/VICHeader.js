@@ -10,6 +10,7 @@ const VISITOR_NAV = [
  { href: '/lessonplan', label: 'Lesson Designer' },
  { href: '/vic', label: 'Meet VIC' },
  { href: '/educatorassistant', label: 'Assistant' },
+ { href: '/pricing', label: 'Pricing' },
 ]
 const EDUCATOR_NAV = [
  { href: '/teach', label: 'My Week', match: ['/teach', '/educator', '/lessonplan/week'] },
