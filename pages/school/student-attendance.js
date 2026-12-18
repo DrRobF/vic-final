@@ -150,6 +150,7 @@ export default function StudentAttendance() {
       <h1>{isToday ? "Today's register" : 'Register'}</h1>
       {data && <p className="lede">{data.scope === 'school' ? 'You can mark any child in the school.' : 'Your homeroom.'}</p>}
      </div>
+     {data?.canFinalize && <a className="setuplink" href="/school/attendance-setup">Attendance setup</a>}
      <label className="pick">Day
       <input type="date" value={day} max={today()} onChange={e => e.target.value && setDay(e.target.value)} />
      </label>
@@ -260,6 +261,8 @@ export default function StudentAttendance() {
   </div>
 
   <style jsx>{`
+   .setuplink{align-self:center;color:var(--vic-text-secondary);text-decoration:underline;font-size:14px}
+
    .closed{padding:12px 14px;border:1px dashed var(--vic-border-soft);border-radius:10px;margin:10px 0}
    .gacts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
    .fin{background:var(--vic-primary);color:#fff;border-color:var(--vic-primary)}
